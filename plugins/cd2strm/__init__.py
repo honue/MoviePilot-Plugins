@@ -9,12 +9,12 @@ from typing import List, Tuple, Dict, Any
 import pytz
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from app.chain.subscribe import SubscribeChain
 from app.core.config import settings
 from app.core.context import MediaInfo
 from app.core.event import eventmanager, Event
 from app.core.meta import MetaBase
 from app.core.metainfo import MetaInfo
-from app.db import get_db
 from app.db.models.transferhistory import TransferHistory
 from app.db.subscribe_oper import SubscribeOper
 from app.db.transferhistory_oper import TransferHistoryOper
@@ -34,7 +34,7 @@ class Cd2Strm(_PluginBase):
     # 插件图标
     plugin_icon = "https://raw.githubusercontent.com/honue/MoviePilot-Plugins/main/icons/clouddrive.png"
     # 插件版本
-    plugin_version = "0.0.5"
+    plugin_version = "0.0.6"
     # 插件作者
     plugin_author = "honue"
     # 作者主页
@@ -147,8 +147,12 @@ class Cd2Strm(_PluginBase):
                     meta: MetaBase = event.event_data.get("meta")
 
                     if media_info:
-                        is_exist = self._subscribe_oper.exists(tmdbid=media_info.tmdb_id, doubanid=media_info.douban_id,
-                                                               season=media_info.season)
+                        if settings.VERSION_FLAG == "v3":
+                            is_exist = SubscribeChain().exists(mediainfo=media_info, meta=meta)
+                        else:
+                            is_exist = self._subscribe_oper.exists(tmdbid=media_info.tmdb_id,
+                                                                   doubanid=media_info.douban_id,
+                                                                   season=media_info.season)
                         if is_exist:
                             logger.info(f'识别为追更剧，{self._cron}分钟后执行上传任务')
                             try:

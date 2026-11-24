@@ -22,7 +22,7 @@ class ShortCut(_PluginBase):
     # 插件图标
     plugin_icon = "https://raw.githubusercontent.com/honue/MoviePilot-Plugins/main/icons/shortcut.jpg"
     # 插件版本
-    plugin_version = "1.5"
+    plugin_version = "1.6"
     # 插件作者
     plugin_author = "honue"
     # 作者主页
@@ -84,9 +84,16 @@ class ShortCut(_PluginBase):
             return msg
         # 元数据
         meta = MetaInfo(title=title)
-        meta.tmdbid = tmdbid
-        mediainfo: MediaInfo = self.chain.recognize_media(meta=meta, tmdbid=tmdbid,
-                                                          mtype=MediaType(type))
+        if settings.VERSION_FLAG == "v3":
+            if tmdbid:
+                meta.media_source = "themoviedb"
+                meta.media_id = str(tmdbid)
+            identity = {"media_source": "themoviedb", "media_id": str(tmdbid)} if tmdbid else {}
+            mediainfo: MediaInfo = self.chain.recognize_media(meta=meta, mtype=MediaType(type), **identity)
+        else:
+            meta.tmdbid = tmdbid
+            mediainfo: MediaInfo = self.chain.recognize_media(meta=meta, tmdbid=tmdbid,
+                                                              mtype=MediaType(type))
         if not mediainfo:
             msg = f'未识别到媒体信息，标题：{title}，tmdb_id：{tmdbid}'
             logger.warn(msg)
@@ -104,13 +111,23 @@ class ShortCut(_PluginBase):
             logger.info(msg)
             return msg
         # 添加订阅
-        sid, msg = self.subscribechain.add(title=mediainfo.title,
-                                           year=mediainfo.year,
-                                           mtype=mediainfo.type,
-                                           tmdbid=mediainfo.tmdb_id,
-                                           season=meta.begin_season,
-                                           exist_ok=True,
-                                           username="快捷指令")
+        if settings.VERSION_FLAG == "v3":
+            sid, msg = self.subscribechain.add(title=mediainfo.title,
+                                               year=mediainfo.year,
+                                               mtype=mediainfo.type,
+                                               media_source="themoviedb",
+                                               media_id=str(mediainfo.tmdb_id),
+                                               season=meta.begin_season,
+                                               exist_ok=True,
+                                               username="快捷指令")
+        else:
+            sid, msg = self.subscribechain.add(title=mediainfo.title,
+                                               year=mediainfo.year,
+                                               mtype=mediainfo.type,
+                                               tmdbid=mediainfo.tmdb_id,
+                                               season=meta.begin_season,
+                                               exist_ok=True,
+                                               username="快捷指令")
         if not msg:
             return f"{mediainfo.title_year} 订阅成功"
         else:
@@ -135,13 +152,23 @@ class ShortCut(_PluginBase):
             # 通过TMDBID识别豆瓣ID
             doubaninfo = self.mediachain.get_doubaninfo_by_tmdbid(tmdbid=tmdbid, mtype=type)
             if doubaninfo:
-                torrents = self.searchchain.search_by_id(doubanid=doubaninfo.get("id"),
-                                                         mtype=type, area=area, season=season)
+                if settings.VERSION_FLAG == "v3":
+                    torrents = self.searchchain.search_by_id(media_source="douban",
+                                                             media_id=str(doubaninfo.get("id")),
+                                                             mtype=type, area=area, season=season)
+                else:
+                    torrents = self.searchchain.search_by_id(doubanid=doubaninfo.get("id"),
+                                                             mtype=type, area=area, season=season)
             else:
                 logger.error("未识别到豆瓣媒体信息")
                 return []
         else:
-            torrents = self.searchchain.search_by_id(tmdbid=tmdbid, mtype=type, area=area, season=season)
+            if settings.VERSION_FLAG == "v3":
+                torrents = self.searchchain.search_by_id(media_source="themoviedb",
+                                                         media_id=str(tmdbid),
+                                                         mtype=type, area=area, season=season)
+            else:
+                torrents = self.searchchain.search_by_id(tmdbid=tmdbid, mtype=type, area=area, season=season)
 
         if not torrents:
             logger.error("未搜索到任何资源")

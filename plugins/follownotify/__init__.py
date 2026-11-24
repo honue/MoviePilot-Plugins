@@ -1,6 +1,7 @@
 import datetime
 from typing import List, Tuple, Dict, Any
 
+from app.core.config import settings
 from app.core.event import eventmanager, Event
 from app.core.context import MediaInfo
 from app.core.meta import MetaBase
@@ -19,7 +20,7 @@ class FollowNotify(_PluginBase):
     # 插件图标
     plugin_icon = "like.jpg"
     # 插件版本
-    plugin_version = "1.1"
+    plugin_version = "1.2"
     # 插件作者
     plugin_author = "honue"
     # 作者主页
@@ -56,7 +57,11 @@ class FollowNotify(_PluginBase):
             return
         try:
             meta = MetaInfo(title)
-            mediainfo: MediaInfo = self.chain.recognize_media(meta=meta, tmdbid=tmdb_id, mtype=MediaType.TV)
+            if settings.VERSION_FLAG == "v3":
+                identity = {"media_source": "themoviedb", "media_id": str(tmdb_id)} if tmdb_id else {}
+                mediainfo: MediaInfo = self.chain.recognize_media(meta=meta, mtype=MediaType.TV, **identity)
+            else:
+                mediainfo: MediaInfo = self.chain.recognize_media(meta=meta, tmdbid=tmdb_id, mtype=MediaType.TV)
             # 存储历史记录
             favor: Dict = self.get_data('favor') or {}
             if favor.get(tmdb_id):

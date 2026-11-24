@@ -26,7 +26,7 @@ class DoubanTvComing(_PluginBase):
     plugin_name = "豆瓣即将播出订阅"
     plugin_desc = "豆瓣即将播出剧集，想看人数，超过阈值后自动添加订阅。"
     plugin_icon = "douban.png"
-    plugin_version = "1.2"
+    plugin_version = "1.3"
     plugin_author = "honue"
     author_url = "https://github.com/honue"
     plugin_config_prefix = "doubantvcoming_"
@@ -595,18 +595,33 @@ class DoubanTvComing(_PluginBase):
                 logger.info(f"{mediainfo.title_year} 订阅已存在")
                 continue
 
-            sid, msg = self.subscribechain.add(
-                title=mediainfo.title,
-                year=mediainfo.year or year or "",
-                mtype=MediaType.TV,
-                tmdbid=mediainfo.tmdb_id,
-                season=meta.begin_season,
-                resolution=self.__build_resolution_rule(),
-                sites=self._subscribe_sites or None,
-                exist_ok=True,
-                username="豆瓣即将播出剧集",
-                message=False
-            )
+            if settings.VERSION_FLAG == "v3":
+                sid, msg = self.subscribechain.add(
+                    title=mediainfo.title,
+                    year=mediainfo.year or year or "",
+                    mtype=MediaType.TV,
+                    media_source="themoviedb",
+                    media_id=str(mediainfo.tmdb_id),
+                    season=meta.begin_season,
+                    resolution=self.__build_resolution_rule(),
+                    sites=self._subscribe_sites or None,
+                    exist_ok=True,
+                    username="豆瓣即将播出剧集",
+                    message=False
+                )
+            else:
+                sid, msg = self.subscribechain.add(
+                    title=mediainfo.title,
+                    year=mediainfo.year or year or "",
+                    mtype=MediaType.TV,
+                    tmdbid=mediainfo.tmdb_id,
+                    season=meta.begin_season,
+                    resolution=self.__build_resolution_rule(),
+                    sites=self._subscribe_sites or None,
+                    exist_ok=True,
+                    username="豆瓣即将播出剧集",
+                    message=False
+                )
             if not sid:
                 logger.error(f"{title} 订阅失败：{msg}")
                 continue
