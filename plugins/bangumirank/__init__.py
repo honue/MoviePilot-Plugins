@@ -17,8 +17,10 @@ from app.log import logger
 from app.plugins import _PluginBase
 from app.utils.dom import DomUtils
 from app.utils.http import RequestUtils
-from app.db import get_db
+from app.db import SessionFactory, get_db
 from app.db.models.subscribe import Subscribe
+from app.db.models.subscribehistory import SubscribeHistory
+from app.schemas.types import MediaType
 
 
 class BangumiRank(_PluginBase):
@@ -29,7 +31,7 @@ class BangumiRank(_PluginBase):
     # 插件图标
     plugin_icon = "https://raw.githubusercontent.com/honue/MoviePilot-Plugins/main/icons/miku.jpg"
     # 插件版本
-    plugin_version = "1.7"
+    plugin_version = "1.8"
     # 插件作者
     plugin_author = "honue"
     # 作者主页
@@ -586,6 +588,9 @@ class BangumiRank(_PluginBase):
                     if self.subscribechain.exists(mediainfo=mediainfo, meta=meta):
                         logger.info(f'{mediainfo.title_year} 订阅已存在')
                         continue
+                    if self.__has_completed_subscription(mediainfo, meta):
+                        logger.info(f'{mediainfo.title_year} 已有完成的订阅历史，跳过')
+                        continue
                     # 添加订阅
                     if settings.VERSION_FLAG == "v3":
                         # V3：媒体身份改用 media_source/media_id，订阅字段有白名单校验，
@@ -644,6 +649,34 @@ class BangumiRank(_PluginBase):
         # 缓存只清理一次
         self._clearflag = False
         logger.info(f"所有榜单RSS刷新完成")
+
+    @staticmethod
+    def __has_completed_subscription(mediainfo: MediaInfo, meta: MetaInfo) -> bool:
+        is_v3 = settings.VERSION_FLAG == "v3"
+        season = None
+        if mediainfo.type == MediaType.TV:
+            season = meta.begin_season
+            # MoviePilot 默认订阅第 1 季，V3 允许显式订阅第 0 季。
+            if season is None or (not is_v3 and season == 0):
+                season = 1
+
+        if is_v3 and mediainfo.tmdb_id:
+            identity = (SubscribeHistory.media_source == "themoviedb") & (
+                SubscribeHistory.media_id == str(mediainfo.tmdb_id)
+            )
+        elif not is_v3 and mediainfo.tmdb_id:
+            identity = SubscribeHistory.tmdbid == mediainfo.tmdb_id
+        elif not is_v3 and mediainfo.douban_id:
+            identity = SubscribeHistory.doubanid == mediainfo.douban_id
+        else:
+            return False
+
+        with SessionFactory() as db:
+            return db.query(SubscribeHistory.id).filter(
+                identity,
+                SubscribeHistory.type == mediainfo.type.value,
+                SubscribeHistory.season == season,
+            ).first() is not None
 
     def __get_rss_info(self, addr) -> List[dict]:
         """
